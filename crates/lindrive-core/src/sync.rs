@@ -684,20 +684,18 @@ impl SyncEngine {
 }
 
 fn verify_upload(item: &RemoteItem, md5: &str, size: u64) -> Result<()> {
-    if let Some(remote_md5) = &item.md5 {
-        if remote_md5 != md5 {
+    if let Some(remote_md5) = &item.md5
+        && remote_md5 != md5 {
             return Err(Error::Integrity(format!(
                 "uploaded MD5 {remote_md5} differs from local {md5}"
             )));
         }
-    }
-    if let Some(remote_size) = item.size {
-        if remote_size != size {
+    if let Some(remote_size) = item.size
+        && remote_size != size {
             return Err(Error::Integrity(format!(
                 "uploaded size {remote_size} differs from local {size}"
             )));
         }
-    }
     Ok(())
 }
 
@@ -811,12 +809,11 @@ fn apply_item(s: &Store, vfs: &Vfs, item: &RemoteItem) -> Result<Vec<Ino>> {
             e
         }
     };
-    if !e.meta_dirty {
-        if e.parent != parent_ino || !is_variant(&e.name, &desired, &item.id) {
+    if !e.meta_dirty
+        && (e.parent != parent_ino || !is_variant(&e.name, &desired, &item.id)) {
             e.name = unique_name(s, parent_ino, &desired, &item.id, e.ino)?;
             e.parent = parent_ino;
         }
-    }
     e.remote_parent = parent_rid;
     if !e.has_local_changes() {
         if kind == Kind::File

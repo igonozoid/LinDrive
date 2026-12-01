@@ -457,12 +457,11 @@ impl Vfs {
         };
         if h.write && !self.has_writer(h.ino) {
             let store = self.store.lock();
-            if let Some(mut e) = store.get(h.ino)? {
-                if e.has_local_changes() {
+            if let Some(mut e) = store.get(h.ino)?
+                && e.has_local_changes() {
                     e.upload_after_ns = Some(now_ns() + to_ns_duration(self.config.upload_delay));
                     store.update(&e)?;
                 }
-            }
         }
         Ok(())
     }

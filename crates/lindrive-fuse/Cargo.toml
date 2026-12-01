@@ -1,0 +1,19 @@
+[package]
+name = "lindrive-fuse"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+fuser = { version = "0.19", default-features = false }
+libc = "0.2"
+lindrive-core = { version = "0.1.0", path = "../lindrive-core" }
+tracing = "0.1"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

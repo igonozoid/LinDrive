@@ -237,6 +237,10 @@ name = "lindrive-fuse"
 version = "0.1.0"
 dependencies = [
  "fuser",
+ "libc",
+ "lindrive-core",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]
