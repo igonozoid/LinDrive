@@ -590,3 +590,86 @@ fn virtual_folders_are_protected() {
     assert!(w.vfs.mkdir(SHARED_DRIVES_INO, "x").is_err());
     assert!(w.vfs.rename(1, "Meu Drive", 1, "Outro", false).is_err());
 }
+
+#[test]
+fn kernel_style_truncate_then_open_then_write() {
+    // Without FUSE_ATOMIC_O_TRUNC the kernel sends setattr(size=0), then open without O_TRUNC.
+    let fake = FakeDrive::new();
+    let orig = fake.ext_create_file(FAKE_ROOT_ID, "a.txt", &pattern(200_000));
+    let w = world(fake);
+    let ino = w.ino("Meu Drive/a.txt");
+    w.vfs.set_size(ino, 0).unwrap();
+    let fh = w.vfs.open(ino, RW).unwrap();
+    w.vfs.write(fh, 0, b"short").unwrap();
+    w.vfs.release(fh).unwrap();
+    w.sync();
+    assert_eq!(w.fake.content(&orig.id).unwrap(), b"short");
+}
+
+#[test]
+fn open_then_truncate_with_handle_then_write() {
+    // Newer kernels: open (O_TRUNC stripped), then setattr(size=0) with the handle.
+    let fake = FakeDrive::new();
+    let orig = fake.ext_create_file(FAKE_ROOT_ID, "a.txt", &pattern(200_000));
+    let w = world(fake);
+    let ino = w.ino("Meu Drive/a.txt");
+    let fh = w.vfs.open(ino, RW).unwrap();
+    w.vfs.set_size(ino, 0).unwrap();
+    w.vfs.write(fh, 0, b"short").unwrap();
+    w.vfs.release(fh).unwrap();
+    w.sync();
+    assert_eq!(w.fake.content(&orig.id).unwrap(), b"short");
+}
+
+#[test]
+fn create_on_existing_file_opens_and_truncates() {
+    let fake = FakeDrive::new();
+    let orig = fake.ext_create_file(FAKE_ROOT_ID, "a.txt", &pattern(200_000));
+    let w = world(fake);
+    assert!(
+        w.vfs
+            .create_or_open(MY_DRIVE_INO, "a.txt", TRUNC, true)
+            .is_err(),
+        "O_EXCL"
+    );
+    let (attr, fh) = w
+        .vfs
+        .create_or_open(MY_DRIVE_INO, "a.txt", TRUNC, false)
+        .unwrap();
+    assert_eq!(attr.size, 0);
+    w.vfs.write(fh, 0, b"short").unwrap();
+    w.vfs.release(fh).unwrap();
+    w.sync();
+    assert_eq!(w.fake.content(&orig.id).unwrap(), b"short");
+    assert_eq!(w.fake.children(FAKE_ROOT_ID).len(), 1);
+}
+
+#[test]
+fn tracedraw_style_save_part_file_then_copy_over_original() {
+    // TraceDraw (files.rs, replace_with): write "x.part" and sync it, open the original with
+    // O_TRUNC and copy the bytes over it, then delete "x.part".
+    let fake = FakeDrive::new();
+    let orig = fake.ext_create_file(FAKE_ROOT_ID, "logo.cdr", &pattern(80_000));
+    let w = world(fake);
+    let new = pattern(120_000).into_iter().rev().collect::<Vec<u8>>();
+    w.write_new("Meu Drive", "logo.cdr.part", &new);
+    let (_, fh) = w
+        .vfs
+        .create_or_open(MY_DRIVE_INO, "logo.cdr", TRUNC, false)
+        .unwrap();
+    for (i, chunk) in new.chunks(8192).enumerate() {
+        w.vfs.write(fh, (i * 8192) as u64, chunk).unwrap();
+    }
+    w.vfs.fsync(fh).unwrap();
+    w.vfs.release(fh).unwrap();
+    w.vfs.unlink(MY_DRIVE_INO, "logo.cdr.part").unwrap();
+    w.fake.clear_calls();
+    w.sync();
+    assert_eq!(w.fake.content(&orig.id).unwrap(), new);
+    assert_eq!(
+        w.fake.children(FAKE_ROOT_ID).len(),
+        1,
+        ".part never reaches the cloud"
+    );
+    assert!(!w.fake.calls().contains(&"create_file".to_owned()));
+}

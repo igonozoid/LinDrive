@@ -132,13 +132,14 @@ impl Filesystem for LinDriveFs {
             result = self.vfs.set_size(ino.0, size);
         }
         if result.is_ok()
-            && let Some(t) = mtime {
-                let t = match t {
-                    TimeOrNow::SpecificTime(t) => t,
-                    TimeOrNow::Now => SystemTime::now(),
-                };
-                result = self.vfs.set_mtime(ino.0, t);
-            }
+            && let Some(t) = mtime
+        {
+            let t = match t {
+                TimeOrNow::SpecificTime(t) => t,
+                TimeOrNow::Now => SystemTime::now(),
+            };
+            result = self.vfs.set_mtime(ino.0, t);
+        }
         match result {
             Ok(a) => reply.attr(&TTL, &self.file_attr(&a)),
             Err(e) => reply.error(errno(&e)),
@@ -408,9 +409,12 @@ impl Filesystem for LinDriveFs {
         _owner: fuser::Owner,
         reply: ReplyCreate,
     ) {
-        let mut f = open_flags(flags);
-        f.write = true;
-        let r = name_str(name).and_then(|n| self.vfs.create(parent.0, n, f).map_err(|e| errno(&e)));
+        let exclusive = flags & libc::O_EXCL != 0;
+        let r = name_str(name).and_then(|n| {
+            self.vfs
+                .create_or_open(parent.0, n, open_flags(flags), exclusive)
+                .map_err(|e| errno(&e))
+        });
         match r {
             Ok((a, fh)) => reply.created(
                 &TTL,

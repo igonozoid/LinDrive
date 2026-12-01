@@ -303,6 +303,35 @@ impl Vfs {
         Ok((self.attr_of(&e), fh))
     }
 
+    /// `open(2)` with `O_CREAT`: creates the file, or opens the existing one unless
+    /// `exclusive` (`O_EXCL`) is set. The kernel sends this when the name is not in its
+    /// cache, so it is how `fopen(path, "w")` usually arrives for existing files.
+    pub fn create_or_open(
+        &self,
+        parent: Ino,
+        name: &str,
+        flags: OpenFlags,
+        exclusive: bool,
+    ) -> Result<(Attr, Fh)> {
+        let existing = self.store.lock().child(parent, name)?;
+        match existing {
+            Some(_) if exclusive => Err(Error::Exists),
+            Some(e) => {
+                let fh = self.open(e.ino, flags)?;
+                Ok((self.getattr(e.ino)?, fh))
+            }
+            None => match self.create(parent, name, flags) {
+                // Created concurrently by another thread: open it.
+                Err(Error::Exists) if !exclusive => {
+                    let ino = self.lookup(parent, name)?.ino;
+                    let fh = self.open(ino, flags)?;
+                    Ok((self.getattr(ino)?, fh))
+                }
+                r => r,
+            },
+        }
+    }
+
     // --- opening and I/O --------------------------------------------------------------
 
     fn add_handle(&self, ino: Ino, write: bool, data: HandleData) -> Fh {
@@ -458,10 +487,11 @@ impl Vfs {
         if h.write && !self.has_writer(h.ino) {
             let store = self.store.lock();
             if let Some(mut e) = store.get(h.ino)?
-                && e.has_local_changes() {
-                    e.upload_after_ns = Some(now_ns() + to_ns_duration(self.config.upload_delay));
-                    store.update(&e)?;
-                }
+                && e.has_local_changes()
+            {
+                e.upload_after_ns = Some(now_ns() + to_ns_duration(self.config.upload_delay));
+                store.update(&e)?;
+            }
         }
         Ok(())
     }

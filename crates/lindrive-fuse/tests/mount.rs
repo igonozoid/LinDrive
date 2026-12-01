@@ -103,6 +103,24 @@ impl Mounted {
     }
 }
 
+/// Compares byte buffers with a readable message (length and first difference).
+#[track_caller]
+fn same(actual: &[u8], expected: &[u8], what: &str) {
+    if actual == expected {
+        return;
+    }
+    let first = actual
+        .iter()
+        .zip(expected)
+        .position(|(a, b)| a != b)
+        .unwrap_or(actual.len().min(expected.len()));
+    panic!(
+        "{what}: content differs: actual {} bytes, expected {} bytes, first difference at byte {first}",
+        actual.len(),
+        expected.len()
+    );
+}
+
 fn pattern(len: usize, seed: u8) -> Vec<u8> {
     (0..len)
         .map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed))
@@ -133,14 +151,18 @@ fn lists_and_reads_with_streaming() {
     let f = File::open(m.p("Meu Drive/foto.jpg")).unwrap();
     let mut buf = [0u8; 100];
     f.read_exact_at(&mut buf, 500_000).unwrap();
-    assert_eq!(&buf[..], &data[500_000..500_100]);
+    same(&buf[..], &data[500_000..500_100], "&buf[..]");
     assert!(
         m.fake.downloaded_bytes() < 1_000_000,
         "random read is partial: {}",
         m.fake.downloaded_bytes()
     );
     drop(f);
-    assert_eq!(fs::read(m.p("Meu Drive/foto.jpg")).unwrap(), data);
+    same(
+        &fs::read(m.p("Meu Drive/foto.jpg")).unwrap(),
+        &data,
+        "fs::read(m.p('Meu Drive/foto.jpg')).unwrap()",
+    );
 }
 
 #[test]
@@ -160,7 +182,11 @@ fn gio_style_save_temp_then_rename() {
         m.p("Meu Drive/arte.svg"),
     )
     .unwrap();
-    assert_eq!(fs::read(m.p("Meu Drive/arte.svg")).unwrap(), new);
+    same(
+        &fs::read(m.p("Meu Drive/arte.svg")).unwrap(),
+        &new,
+        "fs::read(m.p('Meu Drive/arte.svg')).unwrap()",
+    );
     m.push();
     assert_eq!(
         m.fake.content(&orig.id).unwrap(),
@@ -181,7 +207,7 @@ fn save_by_truncate_and_rewrite() {
     let Some(m) = mount(fake) else { return };
     fs::write(m.p("Meu Drive/a.txt"), b"short").unwrap();
     m.push();
-    assert_eq!(m.cloud("a.txt"), b"short");
+    same(&m.cloud("a.txt"), b"short", "m.cloud('a.txt')");
 }
 
 #[test]
@@ -204,9 +230,13 @@ fn in_place_patch_of_large_file() {
     let mut expected = data.clone();
     expected[123_456..123_462].copy_from_slice(b"EDITED");
     expected.extend_from_slice(b"APPENDED");
-    assert_eq!(fs::read(m.p("Meu Drive/proj.tdr")).unwrap(), expected);
+    same(
+        &fs::read(m.p("Meu Drive/proj.tdr")).unwrap(),
+        &expected,
+        "fs::read(m.p('Meu Drive/proj.tdr')).unwrap()",
+    );
     m.push();
-    assert_eq!(m.cloud("proj.tdr"), expected);
+    same(&m.cloud("proj.tdr"), &expected, "m.cloud('proj.tdr')");
 }
 
 #[test]
@@ -220,7 +250,7 @@ fn backup_rename_then_new_file() {
     m.push();
     let live = m.fake.children(FAKE_ROOT_ID);
     assert_eq!(live.len(), 1);
-    assert_eq!(m.cloud("doc.odt"), b"two");
+    same(&m.cloud("doc.odt"), b"two", "m.cloud('doc.odt')");
 }
 
 #[test]
@@ -243,7 +273,11 @@ fn directories_and_moves() {
     let moved = m.fake.find(FAKE_ROOT_ID, "b-movido").unwrap();
     let c = m.fake.find(&moved.id, "c").unwrap();
     let f = m.fake.find(&c.id, "f.txt").unwrap();
-    assert_eq!(m.fake.content(&f.id).unwrap(), b"deep");
+    same(
+        &m.fake.content(&f.id).unwrap(),
+        b"deep",
+        "m.fake.content(&f.id).unwrap()",
+    );
 }
 
 #[test]
@@ -263,7 +297,11 @@ fn many_files_copied_in() {
     let lote = m.fake.find(FAKE_ROOT_ID, "lote").unwrap();
     for i in 0..40usize {
         let f = m.fake.find(&lote.id, &format!("{i}.bin")).unwrap();
-        assert_eq!(m.fake.content(&f.id).unwrap(), pattern(10_000 + i, i as u8));
+        same(
+            &m.fake.content(&f.id).unwrap(),
+            &pattern(10_000 + i, i as u8),
+            "m.fake.content(&f.id).unwrap()",
+        );
     }
 }
 
@@ -321,11 +359,43 @@ fn concurrent_readers_and_writer() {
                 let mut f = File::open(&path).unwrap();
                 let mut buf = Vec::new();
                 f.read_to_end(&mut buf).unwrap();
-                assert_eq!(&buf, data, "reader {t}");
+                same(&buf, data, &format!("reader {t}"));
             });
         }
     });
     fs::write(m.p("Meu Drive/novo.bin"), &data).unwrap();
     m.push();
-    assert_eq!(m.cloud("novo.bin"), data);
+    same(&m.cloud("novo.bin"), &data, "m.cloud('novo.bin')");
+}
+
+#[test]
+fn tracedraw_style_save() {
+    // Same sequence as TraceDraw's files.rs (replace_with).
+    let fake = FakeDrive::new();
+    let orig = fake.ext_create_file(FAKE_ROOT_ID, "logo.cdr", &pattern(80_000, 5));
+    let Some(m) = mount(fake) else { return };
+    let new = pattern(120_000, 77);
+    let part = m.p("Meu Drive/logo.cdr.part");
+    {
+        let mut w = std::io::BufWriter::new(File::create(&part).unwrap());
+        w.write_all(&new).unwrap();
+        w.flush().unwrap();
+        w.get_ref().sync_all().unwrap();
+    }
+    {
+        let mut from = File::open(&part).unwrap();
+        let mut to = OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(m.p("Meu Drive/logo.cdr"))
+            .unwrap();
+        std::io::copy(&mut from, &mut to).unwrap();
+        to.flush().unwrap();
+        to.sync_all().unwrap();
+    }
+    fs::remove_file(&part).unwrap();
+    same(&fs::read(m.p("Meu Drive/logo.cdr")).unwrap(), &new, "local");
+    m.push();
+    same(&m.fake.content(&orig.id).unwrap(), &new, "cloud");
+    assert_eq!(m.fake.children(FAKE_ROOT_ID).len(), 1);
 }

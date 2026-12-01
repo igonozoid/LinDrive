@@ -97,8 +97,17 @@ Os instaladores e as extrações ficam em `analise/` e **não são versionados**
 ## Problemas relatados pelo usuário com soluções atuais no Linux
 
 - Nenhuma solução testada permitiu **abrir o arquivo direto** pelo aplicativo sem copiar antes.
-- O rclone **corrompeu arquivos** ao salvar a partir de editores gráficos (Inkscape e outro editor
-  gráfico citado como "TraceDray" — a confirmar).
+- O rclone **corrompeu arquivos** ao salvar a partir de editores gráficos (Inkscape e
+  [TraceDraw](https://github.com/tracedraw/tracedraw)).
+
+### Como o TraceDraw salva (lido no código-fonte, `apps/tracedraw/src/files.rs`, `replace_with`)
+
+1. Grava o desenho inteiro em `<arquivo>.part` e chama `sync_all`.
+2. Se o arquivo já existe: reabre o original com `O_TRUNC` e copia o `.part` por cima
+   (`std::io::copy`), com `sync_all`; depois apaga o `.part`.
+3. Se o arquivo é novo: renomeia o `.part` para o nome final.
+
+Os testes `tracedraw_style_save*` reproduzem essa sequência.
 
 A causa exata no rclone não foi investigada aqui. O LinDrive trata o risco com testes que reproduzem
 os padrões de gravação desses aplicativos (ver `docs/arquitetura.md`, seção "Integridade").
