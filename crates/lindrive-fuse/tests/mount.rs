@@ -90,6 +90,15 @@ impl Mounted {
     }
 
     fn push(&self) {
+        // close(2) returns before the kernel sends RELEASE: wait until every handle is
+        // released, as the daemon's loop would on its next pass.
+        for _ in 0..200 {
+            if self.sync.vfs().open_handles() == 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(self.sync.vfs().open_handles(), 0, "handles still open");
         self.sync.push_local().unwrap();
         self.sync.poll_remote().unwrap();
     }

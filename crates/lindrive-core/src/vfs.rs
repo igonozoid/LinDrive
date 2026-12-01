@@ -503,6 +503,12 @@ impl Vfs {
             .any(|h| h.ino == ino && h.write)
     }
 
+    /// Number of open file handles. The kernel releases handles asynchronously after
+    /// `close(2)` returns, so this can stay above zero for a moment after a program closes.
+    pub fn open_handles(&self) -> usize {
+        self.handles.lock().len()
+    }
+
     pub fn is_open(&self, ino: Ino) -> bool {
         self.handles.lock().values().any(|h| h.ino == ino)
     }
