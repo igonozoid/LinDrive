@@ -1,0 +1,6 @@
+/target
+# Material de terceiros e extrações brutas: nunca versionar
+/analise/instaladores/
+/analise/extraido/
+/analise/*.json
+/analise/*.err

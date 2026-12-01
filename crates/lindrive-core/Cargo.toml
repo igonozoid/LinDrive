@@ -1,0 +1,22 @@
+[package]
+name = "lindrive-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+hex = "0.4.3"
+md-5 = "0.11"
+parking_lot = "0.13"
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde_json = "1.0.154"
+thiserror = "2"
+tracing = "0.1"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
