@@ -25,15 +25,41 @@ arquivo) e verifica cada envio por MD5. Veja [`docs/arquitetura.md`](docs/arquit
 A análise de comportamento do Google Drive para desktop que orientou o projeto está em
 [`docs/analise-comportamento.md`](docs/analise-comportamento.md).
 
+## Uso
+
+```bash
+cargo build --release
+cp target/release/lindrive ~/.local/bin/
+
+lindrive login             # uma vez: suas credenciais OAuth (veja docs/credenciais-google.md)
+lindrive install-desktop   # uma vez: .gdoc/.gsheet/.gslides abrem no navegador
+lindrive mount             # monta em ~/LinDrive e sincroniza até Ctrl+C
+```
+
+Em outro terminal:
+
+```bash
+lindrive status                         # estado da sincronização e erros
+lindrive pin ~/LinDrive/"Meu Drive"/Projetos    # disponível offline
+lindrive unpin ~/LinDrive/"Meu Drive"/Projetos
+```
+
+Também é possível fixar pelo atributo estendido `user.lindrive.pinned` (por exemplo, em scripts do
+gerenciador de arquivos): `setfattr -n user.lindrive.pinned -v 1 <arquivo>`.
+
+Configuração em `~/.config/lindrive/config.toml` (ponto de montagem, limite do cache, intervalos).
+
 ## Compilar e testar
 
 Requer Rust (stable) e, para montar, FUSE 3 (`fusermount3`). Não requer bibliotecas C de
 desenvolvimento.
 
 ```bash
-cargo build --release
 cargo test
 ```
+
+Os testes de `lindrive-fuse` montam um sistema de arquivos de verdade e precisam de um terminal
+comum do sistema (o `fusermount3` é setuid e não funciona em ambientes com `no_new_privs`).
 
 ## Licença
 

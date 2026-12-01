@@ -1,0 +1,25 @@
+[package]
+name = "lindrive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+directories = "6"
+lindrive-core = { version = "0.1.0", path = "../lindrive-core" }
+lindrive-fuse = { version = "0.1.0", path = "../lindrive-fuse" }
+lindrive-gdrive = { version = "0.1.0", path = "../lindrive-gdrive" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+signal-hook = "0.4.6"
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+xattr = "1.7.0"
+
+[lints]
+workspace = true

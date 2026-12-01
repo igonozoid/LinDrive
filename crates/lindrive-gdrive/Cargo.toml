@@ -1,0 +1,28 @@
+[package]
+name = "lindrive-gdrive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base64 = "0.23"
+lindrive-core = { version = "0.1.0", path = "../lindrive-core" }
+parking_lot = "0.13"
+rand = "0.10"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11"
+thiserror = "2"
+time = { version = "0.3", features = ["parsing", "formatting"] }
+tracing = "0.1"
+ureq = { version = "3", features = ["json"] }
+url = "2"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+url = "2"

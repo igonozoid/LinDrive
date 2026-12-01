@@ -139,7 +139,8 @@ Se um envio falha de forma definitiva (ex.: sem permissão), o conteúdo é movi
 - OAuth 2.0 para apps instalados, redirecionamento para `127.0.0.1` (porta aleatória) com PKCE.
 - Cada usuário informa o **próprio** Client ID/Secret (tipo "Desktop app", criado no Google Cloud
   Console). Escopo: `https://www.googleapis.com/auth/drive`.
-- O refresh token fica no chaveiro do sistema (Secret Service, via `oo7`).
+- O refresh token fica em `~/.config/lindrive/refresh_token` com permissão 0600 (como o rclone).
+  Guardar no chaveiro do sistema (Secret Service) é uma melhoria planejada.
 
 ## Diretórios
 
@@ -167,5 +168,4 @@ o conteúdo final enviado, byte a byte, com o esperado.
 | `lindrive-gui` | janela de configurações (egui) | todas |
 
 Dependências escolhidas para **não exigir bibliotecas C de desenvolvimento**: `fuser` sem `libfuse`
-(usa `fusermount3`), `rusqlite` com SQLite embutido, `reqwest` com `rustls`, `ksni` e `oo7` sobre
-`zbus` (D-Bus em Rust puro).
+(usa `fusermount3`), `rusqlite` com SQLite embutido, `ureq` com `rustls`.
