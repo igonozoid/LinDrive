@@ -4,3 +4,4 @@
 /analise/extraido/
 /analise/*.json
 /analise/*.err
+client_secret*.json

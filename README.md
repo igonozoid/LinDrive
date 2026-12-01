@@ -31,7 +31,7 @@ A análise de comportamento do Google Drive para desktop que orientou o projeto 
 cargo build --release
 cp target/release/lindrive ~/.local/bin/
 
-lindrive login             # uma vez: suas credenciais OAuth (veja docs/credenciais-google.md)
+lindrive login --credentials-file ~/Downloads/client_secret_….json   # uma vez (veja docs/credenciais-google.md)
 lindrive install-desktop   # uma vez: .gdoc/.gsheet/.gslides abrem no navegador
 lindrive mount             # monta em ~/LinDrive e sincroniza até Ctrl+C
 ```

@@ -39,6 +39,9 @@ struct Cli {
 enum Cmd {
     /// Entra na conta Google (abre o navegador). Pede o Client ID na primeira vez.
     Login {
+        /// JSON baixado do Google Cloud Console (cliente "App para computador").
+        #[arg(long, conflicts_with_all = ["client_id", "client_secret"])]
+        credentials_file: Option<PathBuf>,
         #[arg(long)]
         client_id: Option<String>,
         #[arg(long)]
@@ -80,9 +83,19 @@ fn run(cmd: Cmd) -> Result<()> {
     let paths = Paths::new()?;
     match cmd {
         Cmd::Login {
+            credentials_file,
             client_id,
             client_secret,
-        } => login(&paths, client_id, client_secret),
+        } => {
+            let (id, secret) = match credentials_file {
+                Some(f) => {
+                    let (i, s) = read_credentials_file(&f)?;
+                    (Some(i), Some(s))
+                }
+                None => (client_id, client_secret),
+            };
+            login(&paths, id, secret)
+        }
         Cmd::Mount { mount_point } => mount(&paths, mount_point),
         Cmd::Status => status(&paths),
         Cmd::Pin { paths: p } => set_pinned(&p, true),
@@ -102,6 +115,25 @@ fn prompt(label: &str) -> Result<String> {
     let mut s = String::new();
     std::io::stdin().lock().read_line(&mut s)?;
     Ok(s.trim().to_owned())
+}
+
+/// Reads the client ID and secret from the JSON the Google Cloud Console downloads
+/// (`{"installed": {"client_id": ..., "client_secret": ...}}`).
+fn read_credentials_file(path: &Path) -> Result<(String, String)> {
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("lendo {}", path.display()))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&text).context("JSON de credenciais inválido")?;
+    let Some(c) = v.get("installed") else {
+        bail!(
+            "o arquivo não é de um cliente \"App para computador\" (falta a chave \"installed\")"
+        );
+    };
+    let id = c["client_id"].as_str().context("client_id ausente")?;
+    let secret = c["client_secret"]
+        .as_str()
+        .context("client_secret ausente")?;
+    Ok((id.to_owned(), secret.to_owned()))
 }
 
 fn login(paths: &Paths, client_id: Option<String>, client_secret: Option<String>) -> Result<()> {
